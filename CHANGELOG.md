@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **DuckDB scale benchmark suite and Cost and scale documentation** (#89, #199). `benchmarks/scale/` adds a reproducible DuckDB scale benchmark (table-size scaling, broken-day scaling, and `--days` pruning across 3-repeat isolated subprocesses), and the `README.md` **Cost and scale** section documents measured medians and what `patrol` pushes down today.
+
 ## 0.9.3 (2026-12-13)
 
 A release shaped by contributors. Nine of the twelve changes below came from people outside the project, most of them in their first pull request, in answer to the starter issues. The engine is the same as 0.9.2: upgrading changes nothing about how a patrol detects, fixes or escalates.
