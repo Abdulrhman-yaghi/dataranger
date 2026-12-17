@@ -280,6 +280,21 @@ def test_both_url_passwords_are_scrubbed_when_a_dsn_has_two():
     assert "inquery" not in text
 
 
+
+def test_every_password_query_parameter_is_scrubbed_in_any_case():
+    """A query may repeat the parameter (libpq uses the last) or spell it in another case."""
+    dsn = "postgresql://ranger@db.internal:5432/shop?password=first&Password=second&PASSWORD=third"
+
+    def refused(params):
+        raise RuntimeError(f"invalid URI query parameter in {dsn}")
+
+    with pytest.raises(ValueError) as err:
+        pg.run_queries(["select 1"], {"dsn": dsn}, opener=refused)
+    text = str(err.value)
+    for password in ("first", "second", "third"):
+        assert password not in text
+
+
 @needs_driver
 def test_the_password_never_appears_with_a_real_bad_dsn():
     dsn = "postgresql://ranger:sup3rs3cret@127.0.0.1:1/shop?connect_timeout=2"

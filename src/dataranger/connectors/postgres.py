@@ -67,11 +67,12 @@ def _secrets_of(dsn: str) -> list[str]:
             passwords = []
             query = dsn.partition("?")[2].partition("#")[0]
         # Split the query by hand: libpq decodes `%XX` but keeps `+` as `+`, while parse_qsl would turn
-        # `+` into a space and miss the decoded form. libpq uses the query password over the userinfo
-        # one, but both are scrubbed.
+        # `+` into a space and miss the decoded form. Every `password` parameter is scrubbed, in any case:
+        # libpq uses the last one and refuses another case, but a driver may still echo the whole DSN.
+        # libpq also prefers the query password over the userinfo one; both are scrubbed.
         for pair in query.split("&"):
             key, _, value = pair.partition("=")
-            if unquote(key) == "password":
+            if unquote(key).lower() == "password":
                 passwords.append(value)
         for password in passwords:
             if password:
