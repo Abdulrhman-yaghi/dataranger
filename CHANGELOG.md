@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Page PagerDuty when an incident needs a person** (#190). Point `--notify-webhook` (or `DATARANGER_WEBHOOK`) at `https://events.pagerduty.com/v2/enqueue` and set `DATARANGER_PAGERDUTY_ROUTING_KEY` to send an Events API v2 trigger event whose summary names the table, counts the incidents and lists the partitions that need a person, cut to PagerDuty's 1,024-character limit. Without the key, nothing is sent, a note goes to stderr and the exit code stays as it is. The key is never printed. See the PagerDuty section of `docs/automation.md`.
+- **Page PagerDuty when an incident needs a person** (#190). Point `--notify-webhook` (or `DATARANGER_WEBHOOK`) at `https://events.pagerduty.com/v2/enqueue` and set `DATARANGER_PAGERDUTY_ROUTING_KEY` to send an Events API v2 trigger event whose summary names the table, counts the incidents and lists the partitions that need a person, cut to PagerDuty's 1,024-character limit. Its `dedup_key` is `dataranger:<table>`, so repeat runs update the one open alert instead of paging again. Without the key, nothing is sent, a note goes to stderr and the exit code stays as it is. The key is never printed. See the PagerDuty section of `docs/automation.md`.
 
 - **`patrol --postgres` scrubs a password given as a URL query parameter** (#220). A DSN such as `postgresql://user@host:5432/dbname?password=...` keeps its password out of connection and query errors, in its percent-encoded and decoded forms, as a password before the `@` already did.
 

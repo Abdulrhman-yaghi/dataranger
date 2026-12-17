@@ -29,6 +29,7 @@ GOOGLE_CHAT_LIMIT = 4096
 PAGERDUTY_HOSTS = ("events.pagerduty.com", "events.eu.pagerduty.com")
 PAGERDUTY_KEY_ENV = "DATARANGER_PAGERDUTY_ROUTING_KEY"
 PAGERDUTY_SUMMARY_LIMIT = 1024
+PAGERDUTY_DEDUP_KEY_LIMIT = 255
 
 _TABLE_SEP_RE = re.compile(r"^\|(?:\s*:?-+:?\s*\|)+$")
 
@@ -150,10 +151,14 @@ def _pagerduty_summary(text: str) -> tuple[str, str]:
 
 def _pagerduty_event(text: str, routing_key: str) -> dict:
     """An Events API v2 trigger event for the summary ``text``. Its severity is ``error`` when an incident needs
-    a person and ``info`` for a ``--notify-always`` post about a patrol where nothing does."""
+    a person and ``info`` for a ``--notify-always`` post about a patrol where nothing does. Its ``dedup_key`` is
+    the same for every patrol of a table, so a scheduled patrol updates the one open alert instead of opening a
+    new one on each run."""
     table, summary = _pagerduty_summary(text)
     severity = "info" if "Nothing needs a person." in text else "error"
+    dedup_key = f"dataranger:{table}" if table else "dataranger"
     return {"routing_key": routing_key, "event_action": "trigger",
+            "dedup_key": dedup_key[:PAGERDUTY_DEDUP_KEY_LIMIT],
             "payload": {"summary": summary, "source": table or "dataranger", "severity": severity,
                         "component": "dataranger", "custom_details": {"patrol summary": text}}}
 

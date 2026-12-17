@@ -298,6 +298,20 @@ def test_pagerduty_summary_over_the_limit_is_cut_at_a_partition_with_a_count(mon
     assert summary.endswith(f" ... {140 - kept} more partitions left out, see the report.")
 
 
+def test_repeat_patrols_of_a_table_send_the_same_pagerduty_dedup_key(pagerduty, patrol_args):
+    other_table = [arg if arg != "gold.payments" else "gold.refunds" for arg in patrol_args]
+    for args in (patrol_args, patrol_args, other_table):
+        assert main(args + ["--notify-webhook", PAGERDUTY_URL]) == 0
+    first, second, other = (request["body"]["dedup_key"] for request in pagerduty)
+    assert first == second == "dataranger:gold.payments"
+    assert other == "dataranger:gold.refunds"
+
+
+def test_pagerduty_dedup_key_falls_back_to_a_fixed_value_without_a_table(monkeypatch):
+    monkeypatch.setenv("DATARANGER_PAGERDUTY_ROUTING_KEY", ROUTING_KEY)
+    assert payload(PAGERDUTY_URL, "Nothing needs a person.\n")["dedup_key"] == "dataranger"
+
+
 def test_pagerduty_does_not_change_the_other_payloads(monkeypatch):
     monkeypatch.setenv("DATARANGER_PAGERDUTY_ROUTING_KEY", ROUTING_KEY)
     assert payload("https://hooks.slack.com/services/T/B/x", "hi") == {"text": "hi"}
