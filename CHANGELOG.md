@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`patrol --postgres` scrubs a password given as a URL query parameter** (#220). A DSN such as `postgresql://user@host:5432/dbname?password=...` keeps its password out of connection and query errors, in its percent-encoded and decoded forms, as a password before the `@` already did.
+
 - **`totals --out` writes JSON Lines** (#210). Name the output `.jsonl` or `.ndjson` to get one JSON object per line, with the same columns as the CSV output, including the ones `--key`, `--extras` and `--distinct` add. `patrol --manifest-file` and `--compare-to` read it back with dates as dates.
 
 - **`patrol --open`** (#188). Open the dashboard in your browser after the patrol writes the report.

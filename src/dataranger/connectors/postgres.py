@@ -49,8 +49,10 @@ def _secrets_of(dsn: str) -> list[str]:
     """Every form a driver might print the DSN's password in, longest first.
 
     A URL DSN is scrubbed in both the percent-encoded form `urlsplit` returns and the decoded form a
-    driver would print, since a password with special characters differs between them. A keyword/value
-    DSN has no URL to parse, so its `password=` value is read directly.
+    driver would print, since a password with special characters differs between them. libpq also
+    takes the password as a query parameter (`postgresql://user@host/db?password=...`), so that one is
+    scrubbed the same way. A keyword/value DSN has no URL to parse, so its `password=` value is read
+    directly.
     """
     dsn = (dsn or "").strip()
     if not dsn:
@@ -58,14 +60,26 @@ def _secrets_of(dsn: str) -> list[str]:
     secrets: list[str] = []
     if "://" in dsn:
         try:
-            password = urlsplit(dsn).password
+            parts = urlsplit(dsn)
+            passwords = [parts.password]
+            query = parts.query
         except ValueError:  # a DSN libpq accepts but urlsplit cannot parse
-            password = None
-        if password:
-            secrets.append(password)
-            decoded = unquote(password)
-            if decoded != password:
-                secrets.append(decoded)
+            passwords = []
+            query = dsn.partition("?")[2].partition("#")[0]
+        # Split the query by hand: libpq decodes `%XX` but keeps `+` as `+`, while parse_qsl would turn
+        # `+` into a space and miss the decoded form. Every `password` parameter is scrubbed, in any case:
+        # libpq uses the last one and refuses another case, but a driver may still echo the whole DSN.
+        # libpq also prefers the query password over the userinfo one; both are scrubbed.
+        for pair in query.split("&"):
+            key, _, value = pair.partition("=")
+            if unquote(key).lower() == "password":
+                passwords.append(value)
+        for password in passwords:
+            if password:
+                secrets.append(password)
+                decoded = unquote(password)
+                if decoded != password:
+                    secrets.append(decoded)
     else:
         match = _KV_PASSWORD.search(dsn)
         if match:

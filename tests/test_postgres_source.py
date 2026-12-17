@@ -234,6 +234,67 @@ def test_a_quoted_keyword_value_password_is_scrubbed():
     assert "***" in text, "nothing was scrubbed"
 
 
+
+def test_a_password_given_as_a_url_query_parameter_is_scrubbed():
+    """libpq also takes the password as a query parameter, which leaves urlsplit's password empty."""
+    dsn = "postgresql://ranger@db.internal:5432/shop?sslmode=require&password=s3cret&connect_timeout=5"
+
+    def refused(params):
+        raise RuntimeError(f"could not translate host name in {dsn}")
+
+    with pytest.raises(ValueError) as err:
+        pg.run_queries(["select 1"], {"dsn": dsn}, opener=refused)
+    text = str(err.value)
+    assert "s3cret" not in text
+    assert "***" in text, "nothing was scrubbed"
+    assert "could not connect to Postgres" in text
+
+
+def test_a_query_parameter_password_is_scrubbed_in_its_decoded_form_too():
+    """libpq decodes `%XX` but keeps `+` as `+`: `p%40ss%2Bw0rd+x` is the password `p@ss+w0rd+x`."""
+    dsn = "postgresql://ranger@db.internal:5432/shop?password=p%40ss%2Bw0rd+x"
+
+    def refused(params):
+        raise RuntimeError("password authentication failed for user ranger with password "
+                           "p@ss+w0rd+x (dsn p%40ss%2Bw0rd+x)")
+
+    with pytest.raises(ValueError) as err:
+        pg.run_queries(["select 1"], {"dsn": dsn}, opener=refused)
+    text = str(err.value)
+    assert "p@ss+w0rd+x" not in text
+    assert "p%40ss%2Bw0rd+x" not in text
+    assert "***" in text, "nothing was scrubbed"
+
+
+def test_both_url_passwords_are_scrubbed_when_a_dsn_has_two():
+    """With a password in the userinfo and in the query, libpq uses the query one: scrub both."""
+    dsn = "postgresql://ranger:inuserinfo@db.internal:5432/shop?password=inquery"
+
+    def refused(params):
+        raise RuntimeError(f"could not connect using {dsn}")
+
+    with pytest.raises(ValueError) as err:
+        pg.run_queries(["select 1"], {"dsn": dsn}, opener=refused)
+    text = str(err.value)
+    assert "inuserinfo" not in text
+    assert "inquery" not in text
+
+
+
+def test_every_password_query_parameter_is_scrubbed_in_any_case():
+    """A query may repeat the parameter (libpq uses the last) or spell it in another case."""
+    dsn = "postgresql://ranger@db.internal:5432/shop?password=first&Password=second&PASSWORD=third"
+
+    def refused(params):
+        raise RuntimeError(f"invalid URI query parameter in {dsn}")
+
+    with pytest.raises(ValueError) as err:
+        pg.run_queries(["select 1"], {"dsn": dsn}, opener=refused)
+    text = str(err.value)
+    for password in ("first", "second", "third"):
+        assert password not in text
+
+
 @needs_driver
 def test_the_password_never_appears_with_a_real_bad_dsn():
     dsn = "postgresql://ranger:sup3rs3cret@127.0.0.1:1/shop?connect_timeout=2"
